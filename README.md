@@ -101,7 +101,7 @@ This project uses [Hydra](https://hydra.cc/) for configuration management.
 -   artifact masks, in one directory per check,
 -   `qc_metrics.csv` with the artifact coverage of each slide,
 -   `report.html` with links to the slides and their masks in xOpat,
--   `qc_errors.log`, only if some slides failed.
+-   `qc_errors.log`, only if some slides or the report failed.
 
 The report links to the masks in `output_path`, so do not move or delete them.
 

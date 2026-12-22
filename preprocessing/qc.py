@@ -1,4 +1,5 @@
 import asyncio
+import traceback
 from pathlib import Path
 
 import hydra
@@ -30,13 +31,18 @@ async def qc_main(output_path: Path, slides: list[str]) -> None:
                     f"Failed to process {result.wsi_path}: {result.error}\n",
                 )
 
-        await client.qc.generate_report(
-            backgrounds=slides,
-            mask_dir=output_path,
-            save_location=output_path / "report.html",
-            compute_metrics=True,
-            timeout=3600,
-        )
+        try:
+            await client.qc.generate_report(
+                backgrounds=slides,
+                mask_dir=output_path,
+                save_location=output_path / "report.html",
+                compute_metrics=True,
+                timeout=3600,
+            )
+        except Exception as e:
+            details = "".join(traceback.format_exception_only(e))
+            log_error(error_log, f"Failed to generate the report: {details}")
+            raise
 
 
 @with_cli_args(["+preprocessing=qc"])
@@ -48,8 +54,10 @@ def main(config: DictConfig, logger: MLFlowLogger) -> None:
 
     slides: list[str] = ...  # Load slide paths
 
-    asyncio.run(qc_main(output_path, slides))
-    logger.log_artifacts(local_dir=output_path.as_posix())
+    try:
+        asyncio.run(qc_main(output_path, slides))
+    finally:
+        logger.log_artifacts(local_dir=output_path.as_posix())
 
 
 if __name__ == "__main__":
