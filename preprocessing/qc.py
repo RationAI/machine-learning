@@ -1,5 +1,5 @@
 import asyncio
-import tempfile
+import traceback
 from pathlib import Path
 
 import hydra
@@ -15,7 +15,13 @@ def log_error(log_path: Path, message: str) -> None:
         log_file.write(message)
 
 
-async def qc_main(output_path: str, slides: list[str]) -> None:
+async def qc_main(output_path: Path, slides: list[str]) -> None:
+    error_log = output_path / "qc_errors.log"
+    report = output_path / "report.html"
+    # Do not mix in outputs of previous runs
+    error_log.unlink(missing_ok=True)
+    report.unlink(missing_ok=True)
+
     async with rationai.AsyncClient() as client:
         async for result in tqdm(
             client.qc.check_slides(slides, output_path),
@@ -24,16 +30,22 @@ async def qc_main(output_path: str, slides: list[str]) -> None:
             if not result.success:
                 await asyncio.to_thread(
                     log_error,
-                    Path(output_path) / "qc_errors.log",
+                    error_log,
                     f"Failed to process {result.wsi_path}: {result.error}\n",
                 )
 
-        await client.qc.generate_report(
-            backgrounds=slides,
-            mask_dir=output_path,
-            save_location=output_path,
-            compute_metrics=True,
-        )
+        try:
+            await client.qc.generate_report(
+                backgrounds=slides,
+                mask_dir=output_path,
+                save_location=report,
+                compute_metrics=True,
+                timeout=3600,
+            )
+        except Exception as e:
+            details = "".join(traceback.format_exception_only(e))
+            log_error(error_log, f"Failed to generate the report: {details}")
+            raise
 
 
 @with_cli_args(["+preprocessing=qc"])
@@ -45,14 +57,16 @@ def main(config: DictConfig, logger: MLFlowLogger) -> None:
 
     slides: list[str] = ...  # Load slide paths
 
-    with tempfile.TemporaryDirectory(prefix="qc_", dir=config.project_dir) as tmp_dir:
-        asyncio.run(
-            qc_main(
-                Path(tmp_dir).absolute().as_posix(),
-                slides=slides,
-            )
-        )
-        logger.log_artifacts(local_dir=tmp_dir)
+    try:
+        asyncio.run(qc_main(output_path, slides))
+    finally:
+        if config.log_masks:
+            logger.log_artifacts(local_dir=output_path.as_posix())
+        else:
+            # The masks are in subdirectories, the other outputs are not
+            for path in output_path.iterdir():
+                if path.is_file():
+                    logger.log_artifact(path.as_posix())
 
 
 if __name__ == "__main__":

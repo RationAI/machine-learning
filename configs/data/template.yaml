@@ -1,3 +1,5 @@
+# @package dataset
+
 name: template_dataset
 paths:
   # path, dict or list of paths to the data storage
