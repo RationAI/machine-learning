@@ -103,7 +103,7 @@ This project uses [Hydra](https://hydra.cc/) for configuration management.
 -   `report.html` with links to the slides and their masks in xOpat,
 -   `qc_errors.log`, only if some slides or the report failed.
 
-The report links to the masks in `output_path`, so do not move or delete them.
+The report links to the masks in `output_path`, so do not move or delete them. To keep the masks only there and not upload them to MLflow, set `log_masks=false`.
 
 **Options:** pass `config=SlideCheckConfig(...)` (from `rationai.types`) to `check_slides`, e.g., with `wb_correction=True` for slides with a darker background, or `tissue_mask_dir` to reuse existing tissue masks. See [all parameters](https://quality-control-rationai-digital-pathology-quali-82f7255ed88b44.gitlab-pages.ics.muni.cz/feature-deployment/interactions/processing_wsis/generating_masks/).
 

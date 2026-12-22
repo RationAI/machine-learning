@@ -57,7 +57,13 @@ def main(config: DictConfig, logger: MLFlowLogger) -> None:
     try:
         asyncio.run(qc_main(output_path, slides))
     finally:
-        logger.log_artifacts(local_dir=output_path.as_posix())
+        if config.log_masks:
+            logger.log_artifacts(local_dir=output_path.as_posix())
+        else:
+            # The masks are in subdirectories, the other outputs are not
+            for path in output_path.iterdir():
+                if path.is_file():
+                    logger.log_artifact(path.as_posix())
 
 
 if __name__ == "__main__":
