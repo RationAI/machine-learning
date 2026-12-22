@@ -1,5 +1,4 @@
 import asyncio
-import tempfile
 from pathlib import Path
 
 import hydra
@@ -15,7 +14,10 @@ def log_error(log_path: Path, message: str) -> None:
         log_file.write(message)
 
 
-async def qc_main(output_path: str, slides: list[str]) -> None:
+async def qc_main(output_path: Path, slides: list[str]) -> None:
+    error_log = output_path / "qc_errors.log"
+    error_log.unlink(missing_ok=True)  # Do not mix in errors of previous runs
+
     async with rationai.AsyncClient() as client:
         async for result in tqdm(
             client.qc.check_slides(slides, output_path),
@@ -24,15 +26,16 @@ async def qc_main(output_path: str, slides: list[str]) -> None:
             if not result.success:
                 await asyncio.to_thread(
                     log_error,
-                    Path(output_path) / "qc_errors.log",
+                    error_log,
                     f"Failed to process {result.wsi_path}: {result.error}\n",
                 )
 
         await client.qc.generate_report(
             backgrounds=slides,
             mask_dir=output_path,
-            save_location=output_path,
+            save_location=output_path / "report.html",
             compute_metrics=True,
+            timeout=3600,
         )
 
 
@@ -45,14 +48,8 @@ def main(config: DictConfig, logger: MLFlowLogger) -> None:
 
     slides: list[str] = ...  # Load slide paths
 
-    with tempfile.TemporaryDirectory(prefix="qc_", dir=config.project_dir) as tmp_dir:
-        asyncio.run(
-            qc_main(
-                Path(tmp_dir).absolute().as_posix(),
-                slides=slides,
-            )
-        )
-        logger.log_artifacts(local_dir=tmp_dir)
+    asyncio.run(qc_main(output_path, slides))
+    logger.log_artifacts(local_dir=output_path.as_posix())
 
 
 if __name__ == "__main__":

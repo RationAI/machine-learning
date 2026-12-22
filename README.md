@@ -82,6 +82,33 @@ This project uses [Hydra](https://hydra.cc/) for configuration management.
     uv run python -m <project_name> mode=predict checkpoint=path/to/checkpoint.ckpt
     ```
 
+### Quality Control
+
+[`preprocessing/qc.py`](preprocessing/qc.py) sends your slides to the [QC Service](https://quality-control-rationai-digital-pathology-quali-82f7255ed88b44.gitlab-pages.ics.muni.cz/feature-deployment/), which detects residual artifacts (e.g., pen markings), tissue folds, and blur, so that you can exclude or flag the affected regions before training. We recommend running it for every new WSI dataset. Residual artifact and fold detection support H&E slides only.
+
+1.  **Before running:**
+    -   Set `data_path`, `project_path`, and `experiment_name` in [`configs/base.yaml`](configs/base.yaml). The slides and `project_path` must be on the shared storage (`/mnt/data`, `/mnt/projects`), because the service reads the slides and writes the masks itself.
+    -   Create `configs/data/<dataset>.yaml` from [`configs/data/template.yaml`](configs/data/template.yaml). Keep its `# @package dataset` line.
+    -   Load the slide paths in `preprocessing/qc.py`.
+2.  **Run** from inside the cluster:
+    ```bash
+    uv run -m preprocessing.qc +data=<dataset>
+    ```
+    or submit it as a job with [`scripts/run_qc.py`](scripts/run_qc.py).
+
+**Outputs** are saved to `output_path` (`<project_path>/qc_masks/<dataset name>` by default) and logged to MLflow:
+
+-   artifact masks, in one directory per check,
+-   `qc_metrics.csv` with the artifact coverage of each slide,
+-   `report.html` with links to the slides and their masks in xOpat,
+-   `qc_errors.log`, only if some slides failed.
+
+The report links to the masks in `output_path`, so do not move or delete them.
+
+**Options:** pass `config=SlideCheckConfig(...)` (from `rationai.types`) to `check_slides`, e.g., with `wb_correction=True` for slides with a darker background, or `tissue_mask_dir` to reuse existing tissue masks. See [all parameters](https://quality-control-rationai-digital-pathology-quali-82f7255ed88b44.gitlab-pages.ics.muni.cz/feature-deployment/interactions/processing_wsis/generating_masks/).
+
+**Limits:** slide file names (without the extension) must be unique within a run, because the masks are named after them. Keep the default concurrency of 4 requests, as the service is shared.
+
 
 ## Linting, Formatting and Type Checking:
 

@@ -2447,7 +2447,7 @@ dependencies = [
 [[package]]
 name = "rationai-sdk"
 version = "0.1.0"
-source = { git = "https://github.com/RationAI/rationai-sdk-python.git#3fb74c0f867432422dacde29ec5c0a4584af4830" }
+source = { git = "https://github.com/RationAI/rationai-sdk-python.git#c7aec12d6cc1753d01006603988f94f1aa49d989" }
 dependencies = [
     { name = "httpx" },
     { name = "lz4" },
