@@ -17,7 +17,10 @@ def log_error(log_path: Path, message: str) -> None:
 
 async def qc_main(output_path: Path, slides: list[str]) -> None:
     error_log = output_path / "qc_errors.log"
-    error_log.unlink(missing_ok=True)  # Do not mix in errors of previous runs
+    report = output_path / "report.html"
+    # Do not mix in outputs of previous runs
+    error_log.unlink(missing_ok=True)
+    report.unlink(missing_ok=True)
 
     async with rationai.AsyncClient() as client:
         async for result in tqdm(
@@ -35,7 +38,7 @@ async def qc_main(output_path: Path, slides: list[str]) -> None:
             await client.qc.generate_report(
                 backgrounds=slides,
                 mask_dir=output_path,
-                save_location=output_path / "report.html",
+                save_location=report,
                 compute_metrics=True,
                 timeout=3600,
             )
